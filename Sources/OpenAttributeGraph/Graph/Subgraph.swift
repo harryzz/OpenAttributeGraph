@@ -20,7 +20,7 @@ extension Subgraph {
     }
 
     public func apply<Value>(_ body: () -> Value) -> Value {
-        #if !os(WASI)
+        // [wasm32] un-stubbed (was a 5.9.1 SIL compiler assert)
         let update = Graph.clearUpdate()
         let current = Subgraph.current
         defer {
@@ -29,9 +29,6 @@ extension Subgraph {
         }
         Subgraph.current = self
         return body()
-        #else
-        fatalError("upstream SIL Compiler assert issue")
-        #endif
     }
 
     public func forEach(_ flags: Flags, _ callback: (AnyAttribute) -> Void) {

@@ -43,6 +43,14 @@ extension Graph {
     public func resetProfile() {
         // TODO: placeholder
     }
+
+    // AttributeGraph's `Graph.archiveJSON(name: String?)` static API (OpenSwiftUI's
+    // AppGraph calls it). Profiling-archive is unsupported on the Compute backend
+    // (the instance method is a fatalError stub); no-op since AppGraph only reaches
+    // here under launch-profiling options, which are off in normal runs.
+    public static func archiveJSON(name: String?) {
+        _ = name
+    }
 }
 
 extension _AttributeBody {

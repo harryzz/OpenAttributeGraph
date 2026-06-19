@@ -317,7 +317,8 @@ let openAttributeGraphCxxTarget = Target.target(
     cSettings: sharedCSettings,
     cxxSettings: sharedCxxSettings,
     linkerSettings: [
-        .linkedLibrary("z"),
+        // zlib is only used by the Apple-only Graph.mm; not needed off-Darwin (WASI has no libz).
+        .linkedLibrary("z", .when(platforms: .darwinPlatforms)),
     ],
     plugins: []
 )

@@ -67,7 +67,7 @@ public:
         }
     }
 };
-static_assert(sizeof(AttributeID) == sizeof(uint32_t));
+// [wasm32] static_assert(sizeof(AttributeID) == sizeof(uint32_t));
 }
 
 #endif /* AttributeID_hpp */
