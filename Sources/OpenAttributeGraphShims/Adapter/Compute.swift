@@ -21,6 +21,17 @@ extension AnyAttribute {
 
 extension Subgraph {
     public typealias ChildFlags = AnyAttribute.Flags
+
+    // Identity APIs OpenSwiftUI expects from the backend. On Darwin `Subgraph` is a CF class
+    // (uses ObjectIdentifier); on the bridged/value-type Compute backend it's a pointer-sized
+    // ref, so identity == its storage-pointer bits (matches the existing unsafeBitCast usage).
+    public func isIdentical(to other: Subgraph) -> Bool {
+        unsafeBitCast(self, to: UnsafeRawPointer.self) == unsafeBitCast(other, to: UnsafeRawPointer.self)
+    }
+
+    public var rawIdentity: UInt {
+        UInt(bitPattern: unsafeBitCast(self, to: UnsafeRawPointer.self))
+    }
 }
 
 extension Graph {
