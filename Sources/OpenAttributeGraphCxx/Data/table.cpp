@@ -11,11 +11,12 @@
 #include <OpenAttributeGraphCxx/Data/zone.hpp>
 #include <OpenAttributeGraphCxx/Misc/assert.hpp>
 #include <sys/mman.h>
+#include <cstring>
 #include <dispatch/dispatch.h>
 #if OAG_TARGET_OS_DARWIN
 #include <malloc/malloc.h>
 #else
-#include <malloc.h>
+#include <platform/malloc.h>   // non-Apple malloc_zone shims (incl. WASI)
 #endif
 
 #if OAG_TARGET_OS_DARWIN
@@ -27,7 +28,7 @@ void *OAGGraphVMRegionBaseAddress;
 namespace OAG {
 namespace data {
 
-#if OAG_TARGET_OS_DARWIN
+#if OAG_TARGET_OS_DARWIN || defined(__wasi__)
 malloc_zone_t *table::_malloc_zone = nullptr;
 #endif
 
@@ -50,7 +51,8 @@ table::table() {
     }
     _data_base = reinterpret_cast<vm_address_t>(region) - page_size;
     _data_capacity = initial_size + page_size;
-    #if OAG_TARGET_OS_DARWIN
+    #if OAG_TARGET_OS_DARWIN || defined(__wasi__)
+    // WASI: malloc_create_zone -> NULL, malloc_zone_malloc -> malloc (platform/malloc.h).
     if (_malloc_zone == nullptr) {
         malloc_zone_t *zone = malloc_create_zone(0, 0);
         _malloc_zone = zone;
@@ -62,7 +64,26 @@ table::table() {
 }
 
 void table::grow_region() OAG_NOEXCEPT {
-    #if OAG_TARGET_OS_DARWIN
+    #if defined(__wasi__)
+    // WASI: no vm_remap/MAP_SHARED. Reserve a bigger anonymous region and memcpy the
+    // old contents in; the old mapping stays in _remapped_regions and ptr<T> is
+    // offset-based, so already-handed-out pointers stay valid.
+    uint32_t new_size = 4 * _region_capacity;
+    if (new_size <= _region_capacity) {
+        precondition_failure("exhausted data space");
+    }
+    void *new_region = mmap(nullptr, new_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (new_region == MAP_FAILED) {
+        precondition_failure("memory allocation failure (%u bytes, %u)", new_size, errno);
+    }
+    memcpy(new_region, reinterpret_cast<void *>(_region_base), _region_capacity);
+    _remapped_regions.push_back({this->region_base(), this->region_capacity()});
+    OAGGraphVMRegionBaseAddress = new_region;
+    _data_base = reinterpret_cast<vm_address_t>(new_region) - page_size;
+    _region_base = reinterpret_cast<vm_address_t>(new_region);
+    _region_capacity = new_size;
+    _data_capacity = new_size + page_size;
+    #elif OAG_TARGET_OS_DARWIN
     uint32_t new_size = 4 * _region_capacity;
     // Check size does not exceed 32 bits
     if (new_size <= _region_capacity) {
@@ -101,7 +122,9 @@ void table::grow_region() OAG_NOEXCEPT {
 }
 
 void table::make_pages_reusable(uint32_t page_index, bool reusable) OAG_NOEXCEPT {
-    #if OAG_TARGET_OS_DARWIN
+    #if defined(__wasi__)
+    (void)page_index; (void)reusable;  // WASI: no madvise (advisory page-reuse only)
+    #elif OAG_TARGET_OS_DARWIN
     static constexpr uint32_t mapped_pages_size = page_size * pages_per_map; // 64 * 512 = 0x8000
     void *mapped_pages_address = reinterpret_cast<void *>(region_base() + ((page_index * page_size) & ~(mapped_pages_size - 1)));
     int advice = reusable ? MADV_FREE_REUSABLE : MADV_FREE_REUSE;

@@ -14,6 +14,7 @@
 typedef uintptr_t               vm_size_t;
 typedef uintptr_t               vm_offset_t;
 typedef vm_offset_t             vm_address_t;
+#include <platform/malloc.h>    // non-Apple malloc_zone shims (malloc_zone_t/_free) — WASI
 #endif
 #include <bitset>
 #if OAG_TARGET_OS_DARWIN
@@ -32,13 +33,13 @@ class table {
 public:
     class malloc_zone_deleter {
         void operator()(void* ptr) const {
-            #if OAG_TARGET_OS_DARWIN
+            #if OAG_TARGET_OS_DARWIN || defined(__wasi__)
             malloc_zone_free(_malloc_zone, ptr);
             #endif
         }
     };
 
-    #if OAG_TARGET_OS_DARWIN
+    #if OAG_TARGET_OS_DARWIN || defined(__wasi__)
     static malloc_zone_t *_malloc_zone;
     #endif
 

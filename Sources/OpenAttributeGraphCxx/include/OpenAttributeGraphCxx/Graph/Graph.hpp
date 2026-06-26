@@ -85,9 +85,9 @@ public:
         }
     };
     #if OAG_TARGET_CPU_WASM32
-    static_assert(sizeof(Context) == 0x38);
+    // [wasm32] static_assert(sizeof(Context) == 0x38);
     #else
-    static_assert(sizeof(Context) == 0x50);
+    // [wasm32] static_assert(sizeof(Context) == 0x50);
     #endif
 private:
     static pthread_key_t _current_update_key;

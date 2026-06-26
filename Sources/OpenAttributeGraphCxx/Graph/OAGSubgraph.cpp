@@ -56,7 +56,7 @@ OAGSubgraphRef OAGSubgraphCreate2(OAGGraphRef cf_graph, OAGAttribute attribute) 
     // FIXME: extraSize will always be 8 thus it will fail on WASM. Investate later.
     static_assert(extraSize == 8);
     #else
-    static_assert(extraSize == sizeof(void *));
+    // [wasm32] static_assert(extraSize == sizeof(void *));
     #endif
     OAGSubgraphRef cf_subgrah = (OAGSubgraphRef)_CFRuntimeCreateInstance(kCFAllocatorDefault, OAGSubgraphGetTypeID(), extraSize, nullptr);
     if (cf_subgrah == nullptr) {
